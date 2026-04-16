@@ -1,0 +1,1406 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lunii Studio</title>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3/dist/jszip.min.js"></script>
+<style>
+/* ── Reset + Variables ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #1a1a2e; --bg2: #16213e; --bg3: #0f3460;
+  --accent: #e94560;
+  --ok: #3b82f6; --home: #f97316;
+  --text: #e0e0e0; --text2: #aaa; --text3: #666;
+  --card: #1e2a3a; --card2: #243447;
+  --border: #2a3a4a; --warn: #f59e0b; --good: #22c55e;
+  --radius: 8px; --radius-sm: 4px;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+}
+body { background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+/* ── Editor layout ── */
+#editor { flex: 1; display: flex; flex-direction: row; overflow: hidden; min-height: 0; }
+
+/* ── Library ── */
+#editor-library { width: 220px; min-width: 180px; background: var(--bg2); border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; flex-shrink: 0; }
+#editor-library h3 { padding: 12px 14px 8px; font-size: 13px; color: var(--text2); text-transform: uppercase; letter-spacing: .8px; flex-shrink: 0; }
+#btn-import-media { margin: 0 10px 10px; background: var(--accent); color: #fff; border: none; padding: 7px; border-radius: var(--radius-sm); cursor: pointer; font-size: 13px; }
+.lib-section-title { padding: 4px 14px; font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: .6px; background: var(--bg); flex-shrink: 0; }
+#lib-images, #lib-sounds { overflow-y: auto; flex-shrink: 0; max-height: 220px; }
+.lib-item { display: flex; align-items: center; gap: 8px; padding: 5px 10px; cursor: pointer; border-radius: var(--radius-sm); margin: 2px 6px; border: 1px solid transparent; transition: background .15s; font-size: 12px; }
+.lib-item:hover { background: var(--card2); }
+.lib-item.selected { border-color: var(--accent); background: rgba(233,69,96,.08); }
+.lib-item img { width: 32px; height: 32px; object-fit: cover; border-radius: 2px; background: var(--card); flex-shrink: 0; }
+.lib-item-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text2); }
+.lib-play-btn { background: none; border: none; color: var(--ok); cursor: pointer; font-size: 14px; padding: 2px 4px; flex-shrink: 0; }
+
+/* ── Graph Area ── */
+#editor-center { flex: 1; display: flex; flex-direction: column; overflow: hidden; position: relative; }
+#validation-banner { flex-shrink: 0; padding: 6px 14px; font-size: 12px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; background: var(--bg2); border-bottom: 1px solid var(--border); min-height: 32px; }
+.v-warn { color: var(--warn); }
+.v-ok { color: var(--good); }
+#editor-toolbar { display: flex; gap: 8px; padding: 7px 10px; background: var(--bg2); border-bottom: 1px solid var(--border); flex-shrink: 0; align-items: center; }
+.tool-btn { background: var(--card2); border: 1px solid var(--border); color: var(--text); padding: 5px 12px; border-radius: var(--radius-sm); cursor: pointer; font-size: 12px; white-space: nowrap; }
+.tool-btn:hover { background: var(--bg3); }
+.tool-btn.accent { background: rgba(233,69,96,.12); border-color: var(--accent); color: var(--accent); }
+.tool-btn.accent:hover { background: rgba(233,69,96,.22); }
+#current-file-label { font-size: 11px; color: var(--text3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 200px; }
+#graph-wrap { flex: 1; position: relative; overflow: hidden; }
+#graph-canvas { position: absolute; top: 0; left: 0; cursor: default; }
+
+/* ── Drop overlay (drag ZIP onto canvas) ── */
+#drop-overlay { display: none; position: absolute; inset: 0; background: rgba(233,69,96,.15); border: 3px dashed var(--accent); border-radius: var(--radius); z-index: 10; align-items: center; justify-content: center; flex-direction: column; gap: 8px; pointer-events: none; }
+#drop-overlay.visible { display: flex; }
+#drop-overlay p { color: var(--accent); font-size: 18px; font-weight: 700; }
+#drop-overlay span { color: var(--text2); font-size: 13px; }
+
+/* ── Empty state ── */
+#empty-state { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; pointer-events: none; }
+#empty-state.hidden { display: none; }
+#empty-state .big-icon { font-size: 48px; }
+#empty-state p { color: var(--text3); font-size: 14px; }
+#empty-state strong { color: var(--text2); }
+
+/* ── Properties Panel ── */
+#props-panel { width: 240px; min-width: 200px; background: var(--bg2); border-left: 1px solid var(--border); display: flex; flex-direction: column; overflow-y: auto; flex-shrink: 0; }
+#props-panel.hidden { display: none; }
+#props-title { padding: 12px 14px 8px; font-size: 13px; font-weight: 700; border-bottom: 1px solid var(--border); flex-shrink: 0; display: flex; justify-content: space-between; align-items: center; }
+#props-close { background: none; border: none; color: var(--text3); cursor: pointer; font-size: 16px; }
+.prop-section { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.prop-label { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 6px; }
+.prop-preview { width: 100%; height: 60px; object-fit: contain; background: #000; border-radius: var(--radius-sm); margin-bottom: 6px; display: block; }
+.prop-btn { background: var(--card2); border: 1px solid var(--border); color: var(--text2); padding: 4px 10px; border-radius: var(--radius-sm); cursor: pointer; font-size: 12px; width: 100%; text-align: left; margin-bottom: 4px; }
+.prop-btn:hover { border-color: var(--accent); color: var(--accent); }
+.prop-row { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; font-size: 13px; }
+.prop-row input[type=checkbox] { accent-color: var(--accent); width: 15px; height: 15px; cursor: pointer; }
+.prop-row label { cursor: pointer; }
+.prop-select, .prop-input { background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 4px 8px; border-radius: var(--radius-sm); font-size: 12px; width: 100%; margin-top: 4px; }
+.prop-select:focus, .prop-input:focus { outline: 1px solid var(--accent); }
+#btn-delete-node { margin: 10px 12px; background: none; border: 1px solid #c0392b; color: #c0392b; padding: 6px; border-radius: var(--radius-sm); cursor: pointer; font-size: 12px; width: calc(100% - 24px); }
+#btn-delete-node:hover { background: rgba(192,57,43,.1); }
+.props-connect-row { display: flex; gap: 6px; padding: 0 12px 8px; }
+.connect-ok-btn { flex: 1; background: rgba(59,130,246,.1); border: 1px solid var(--ok); color: var(--ok); padding: 5px; border-radius: var(--radius-sm); cursor: pointer; font-size: 11px; }
+.connect-home-btn { flex: 1; background: rgba(249,115,22,.1); border: 1px solid var(--home); color: var(--home); padding: 5px; border-radius: var(--radius-sm); cursor: pointer; font-size: 11px; }
+
+/* ── Action Node Panel ── */
+#action-options-list { list-style: none; padding: 4px 12px; }
+#action-options-list li { display: flex; align-items: center; gap: 6px; padding: 4px 6px; background: var(--card2); border-radius: var(--radius-sm); margin-bottom: 4px; font-size: 12px; cursor: grab; border: 1px solid transparent; }
+#action-options-list li:hover { border-color: var(--border); }
+.opt-idx { color: var(--text3); width: 16px; font-size: 11px; }
+.opt-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.opt-remove { background: none; border: none; color: #c0392b; cursor: pointer; font-size: 14px; padding: 0 2px; }
+.opt-random { display: flex; align-items: center; gap: 6px; padding: 4px 12px 8px; font-size: 12px; color: var(--text2); }
+.opt-random input { accent-color: var(--accent); }
+
+/* ── Modals ── */
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 100; align-items: center; justify-content: center; }
+.modal-overlay.open { display: flex; }
+.modal-box { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; width: 560px; max-width: 95vw; max-height: 85vh; overflow-y: auto; }
+.modal-box h2 { font-size: 16px; margin-bottom: 16px; }
+.template-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.template-card { background: var(--card); border: 2px solid var(--border); border-radius: var(--radius); padding: 14px 12px; cursor: pointer; transition: border-color .15s, background .15s; }
+.template-card:hover { border-color: var(--accent); background: rgba(233,69,96,.06); }
+.template-card h4 { font-size: 13px; margin-bottom: 6px; }
+.template-card p { font-size: 11px; color: var(--text3); line-height: 1.4; }
+.modal-close { float: right; background: none; border: none; color: var(--text3); cursor: pointer; font-size: 18px; }
+#modal-picker .picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 8px; padding-top: 10px; }
+.picker-item { border: 2px solid var(--border); border-radius: var(--radius-sm); padding: 6px; cursor: pointer; text-align: center; transition: border-color .15s; }
+.picker-item:hover { border-color: var(--accent); }
+.picker-item img { width: 60px; height: 45px; object-fit: contain; display: block; margin: 0 auto 4px; background: #000; }
+.picker-item p { font-size: 10px; color: var(--text3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.picker-item.audio-item { padding: 14px 6px; }
+.picker-item.audio-item .audio-icon { font-size: 24px; }
+
+/* Scrollbars */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<!-- ══ EDITOR ══ -->
+<div id="editor">
+
+  <!-- Left: Library -->
+  <div id="editor-library">
+    <h3>Bibliothèque</h3>
+    <button id="btn-import-media">+ Importer fichiers</button>
+    <input type="file" id="file-input-media" accept=".bmp,.png,.mp3" multiple style="display:none">
+    <div class="lib-section-title">Images</div>
+    <div id="lib-images"></div>
+    <div class="lib-section-title">Sons</div>
+    <div id="lib-sounds"></div>
+  </div>
+
+  <!-- Center: Graph -->
+  <div id="editor-center">
+    <div id="validation-banner"></div>
+    <div id="editor-toolbar">
+      <button class="tool-btn accent" id="btn-open-zip-editor">📂 Ouvrir ZIP</button>
+      <input type="file" id="file-input-zip" accept=".zip" style="display:none">
+      <button class="tool-btn" id="btn-add-node">+ Nœud</button>
+      <button class="tool-btn" id="btn-export-zip">💾 Sauvegarder ZIP</button>
+      <span id="current-file-label"></span>
+      <span style="font-size:11px;color:var(--text3);margin-left:auto;padding:5px 0">Molette = zoom · Drag fond = pan · Clic = sélect.</span>
+    </div>
+    <div id="graph-wrap">
+      <canvas id="graph-canvas"></canvas>
+      <div id="drop-overlay">
+        <p>📦 Déposer le ZIP ici</p>
+        <span>Ouvre et charge l'histoire dans l'éditeur</span>
+      </div>
+      <div id="empty-state">
+        <div class="big-icon">📦</div>
+        <p><strong>Ouvrir un ZIP</strong> ou <strong>créer des nœuds</strong> pour commencer</p>
+        <p>Glisser un fichier .zip directement sur cette zone</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right: Properties -->
+  <div id="props-panel" class="hidden">
+    <div id="props-title">
+      <span id="props-title-text">Propriétés</span>
+      <button id="props-close">✕</button>
+    </div>
+    <div id="props-body"></div>
+  </div>
+</div>
+
+<!-- ══ MODAL: Node Templates ══ -->
+<div class="modal-overlay" id="modal-templates">
+  <div class="modal-box">
+    <button class="modal-close" id="modal-templates-close">✕</button>
+    <h2>Choisir un template de nœud</h2>
+    <div class="template-grid" id="template-grid"></div>
+  </div>
+</div>
+
+<!-- ══ MODAL: Library Picker ══ -->
+<div class="modal-overlay" id="modal-picker">
+  <div class="modal-box">
+    <button class="modal-close" id="modal-picker-close">✕</button>
+    <h2 id="modal-picker-title">Choisir un média</h2>
+    <div class="picker-grid" id="picker-grid"></div>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════════════════════
+// SECTION A — Utilitaires
+// ════════════════════════════════════════════════════════
+function uuid() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+    const r = Math.random() * 16 | 0;
+    return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+  });
+}
+
+function shortId(id) { return id ? id.slice(0, 8) : '?'; }
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function readFileAsArrayBuffer(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = e => res(e.target.result);
+    r.onerror = rej;
+    r.readAsArrayBuffer(file);
+  });
+}
+
+function arrayBufferToDataURL(ab, mime) {
+  let bin = '';
+  new Uint8Array(ab).forEach(b => bin += String.fromCharCode(b));
+  return `data:${mime};base64,${btoa(bin)}`;
+}
+
+function canvasToDataURL(canvas) { return canvas.toDataURL('image/png'); }
+
+// ════════════════════════════════════════════════════════
+// SECTION B — Décodeur + Encodeur BMP RGB565
+// ════════════════════════════════════════════════════════
+function decodeBmpRgb565(arrayBuffer) {
+  const view   = new DataView(arrayBuffer);
+  const pixelOff = view.getUint32(10, true);
+  const width    = view.getInt32(18, true);
+  const height   = view.getInt32(22, true);
+  const topDown  = height < 0;
+  const absH     = Math.abs(height);
+  const stride   = Math.ceil(width * 2 / 4) * 4;
+  const canvas   = document.createElement('canvas');
+  canvas.width   = width; canvas.height = absH;
+  const ctx      = canvas.getContext('2d');
+  const imgData  = ctx.createImageData(width, absH);
+  const px       = imgData.data;
+  for (let row = 0; row < absH; row++) {
+    const srcRow  = topDown ? row : (absH - 1 - row);
+    const rowBase = pixelOff + srcRow * stride;
+    for (let col = 0; col < width; col++) {
+      const word = view.getUint16(rowBase + col * 2, true);
+      const i    = (row * width + col) * 4;
+      px[i]   = ((word >> 11) & 0x1F) << 3;
+      px[i+1] = ((word >>  5) & 0x3F) << 2;
+      px[i+2] =  (word        & 0x1F) << 3;
+      px[i+3] = 255;
+    }
+  }
+  ctx.putImageData(imgData, 0, 0);
+  return canvas;
+}
+
+function bmpToDataURL(ab) {
+  try { return canvasToDataURL(decodeBmpRgb565(ab)); }
+  catch { return null; }
+}
+
+function encodeRgb565Bmp(imageData) {
+  const { width, height, data } = imageData;
+  const stride      = Math.ceil(width * 2 / 4) * 4;
+  const pixelBytes  = stride * height;
+  const pixelOffset = 14 + 40 + 12;
+  const fileSize    = pixelOffset + pixelBytes;
+  const buf = new ArrayBuffer(fileSize);
+  const dv  = new DataView(buf);
+  const u8  = new Uint8Array(buf);
+  u8[0] = 0x42; u8[1] = 0x4D;
+  dv.setUint32(2, fileSize, true); dv.setUint32(6, 0, true); dv.setUint32(10, pixelOffset, true);
+  dv.setUint32(14, 40, true); dv.setInt32(18, width, true); dv.setInt32(22, height, true);
+  dv.setUint16(26, 1, true); dv.setUint16(28, 16, true); dv.setUint32(30, 3, true);
+  dv.setUint32(34, pixelBytes, true); dv.setUint32(38, 0, true); dv.setUint32(42, 0, true);
+  dv.setUint32(46, 0, true); dv.setUint32(50, 0, true);
+  dv.setUint32(54, 0xF800, true); dv.setUint32(58, 0x07E0, true); dv.setUint32(62, 0x001F, true);
+  for (let row = 0; row < height; row++) {
+    const bmpRow = height - 1 - row;
+    const base   = pixelOffset + bmpRow * stride;
+    for (let col = 0; col < width; col++) {
+      const si = (row * width + col) * 4;
+      const r  = (data[si]   >> 3) & 0x1F;
+      const g  = (data[si+1] >> 2) & 0x3F;
+      const b  = (data[si+2] >> 3) & 0x1F;
+      dv.setUint16(base + col * 2, (r << 11) | (g << 5) | b, true);
+    }
+  }
+  return buf;
+}
+
+async function libItemToBmpBuffer(item) {
+  if (item.type === 'bmp') return item.arrayBuffer;
+  const blob = new Blob([item.arrayBuffer], { type: 'image/png' });
+  const url  = URL.createObjectURL(blob);
+  const img  = new Image(); img.src = url;
+  await img.decode();
+  URL.revokeObjectURL(url);
+  const canvas = document.createElement('canvas');
+  canvas.width = img.width; canvas.height = img.height;
+  canvas.getContext('2d').drawImage(img, 0, 0);
+  return encodeRgb565Bmp(canvas.getContext('2d').getImageData(0, 0, img.width, img.height));
+}
+
+// ════════════════════════════════════════════════════════
+// SECTION C — SHA1 synchrone
+// ════════════════════════════════════════════════════════
+function sha1Hex(arrayBuffer) {
+  const data   = new Uint8Array(arrayBuffer);
+  const len    = data.length;
+  const bitLen = len * 8;
+  const padLen = ((len + 8) & ~63) + 64;
+  const msg    = new Uint8Array(padLen);
+  msg.set(data); msg[len] = 0x80;
+  const dv = new DataView(msg.buffer);
+  dv.setUint32(padLen - 4, bitLen >>> 0, false);
+  dv.setUint32(padLen - 8, Math.floor(bitLen / 0x100000000) >>> 0, false);
+  let H0=0x67452301, H1=0xEFCDAB89, H2=0x98BADCFE, H3=0x10325476, H4=0xC3D2E1F0;
+  const rotl = (n, s) => (n << s) | (n >>> (32 - s));
+  const s32  = n => n >>> 0;
+  for (let i = 0; i < padLen; i += 64) {
+    const W = new Uint32Array(80);
+    const blk = new DataView(msg.buffer, i, 64);
+    for (let j = 0; j < 16; j++) W[j] = blk.getUint32(j * 4, false);
+    for (let j = 16; j < 80; j++) W[j] = rotl(W[j-3]^W[j-8]^W[j-14]^W[j-16], 1);
+    let a=H0, b=H1, c=H2, d=H3, e=H4;
+    for (let j = 0; j < 80; j++) {
+      let f, k;
+      if      (j < 20) { f = (b & c) | (~b & d);           k = 0x5A827999; }
+      else if (j < 40) { f = b ^ c ^ d;                    k = 0x6ED9EBA1; }
+      else if (j < 60) { f = (b & c) | (b & d) | (c & d); k = 0x8F1BBCDC; }
+      else             { f = b ^ c ^ d;                    k = 0xCA62C1D6; }
+      const tmp = s32(rotl(a, 5) + f + e + k + W[j]);
+      e=d; d=c; c=rotl(b,30); b=a; a=tmp;
+    }
+    H0=s32(H0+a); H1=s32(H1+b); H2=s32(H2+c); H3=s32(H3+d); H4=s32(H4+e);
+  }
+  return [H0,H1,H2,H3,H4].map(h => h.toString(16).padStart(8,'0')).join('');
+}
+
+// ════════════════════════════════════════════════════════
+// SECTION C2 — Parseur ID3v2
+// ════════════════════════════════════════════════════════
+function parseId3v2(arrayBuffer) {
+  const v = new Uint8Array(arrayBuffer);
+  const result = { hasId3: false, hasApic: false, audioOffset: 0 };
+  if (v.length < 10 || v[0] !== 0x49 || v[1] !== 0x44 || v[2] !== 0x33) return result;
+  result.hasId3 = true;
+  const version = v[3];
+  const flags   = v[5];
+  const tagSize = ((v[6]&0x7F)<<21)|((v[7]&0x7F)<<14)|((v[8]&0x7F)<<7)|(v[9]&0x7F);
+  result.audioOffset = 10 + tagSize + (flags & 0x10 ? 10 : 0);
+  let offset = 10;
+  if (flags & 0x40) {
+    if (version === 4) {
+      const s = ((v[offset]&0x7F)<<21)|((v[offset+1]&0x7F)<<14)|((v[offset+2]&0x7F)<<7)|(v[offset+3]&0x7F);
+      offset += s;
+    } else {
+      offset += 4 + new DataView(arrayBuffer).getUint32(offset, false);
+    }
+  }
+  const end = 10 + tagSize;
+  while (offset + 10 <= end && offset + 10 <= v.length) {
+    const fid = String.fromCharCode(v[offset],v[offset+1],v[offset+2],v[offset+3]);
+    if (v[offset] === 0) break;
+    const fsz = version === 4
+      ? ((v[offset+4]&0x7F)<<21)|((v[offset+5]&0x7F)<<14)|((v[offset+6]&0x7F)<<7)|(v[offset+7]&0x7F)
+      : new DataView(arrayBuffer).getUint32(offset+4, false);
+    if (fid === 'APIC') { result.hasApic = true; break; }
+    if (fsz === 0) break;
+    offset += 10 + fsz;
+  }
+  return result;
+}
+
+function stripId3(arrayBuffer, audioOffset) {
+  return audioOffset ? arrayBuffer.slice(audioOffset) : arrayBuffer;
+}
+
+// ════════════════════════════════════════════════════════
+// SECTION E — État global
+// ════════════════════════════════════════════════════════
+const STATE = {
+  currentFileName: null,   // nom du ZIP ouvert (pour proposer à la sauvegarde)
+  library: [],
+  // [{ id, name, type:'bmp'|'png'|'mp3', arrayBuffer, dataURL, sha1, id3, _exportBuf }]
+  graph: {
+    stageNodes:  [],
+    actionNodes: [],
+    arrows:      [],
+    viewport:    { x: 40, y: 40, scale: 1.0 },
+    selectedId:  null,
+    connectMode: null,     // null | { fromId, type:'ok'|'home' }
+  },
+  validation: [],
+  _imgCache:  {},
+};
+
+// ════════════════════════════════════════════════════════
+// SECTION D — Chargement ZIP dans l'éditeur
+// ════════════════════════════════════════════════════════
+async function loadZipIntoEditor(file) {
+  let zip;
+  try { zip = await JSZip.loadAsync(file); }
+  catch(e) { alert('Impossible de lire ce ZIP : ' + e.message); return; }
+
+  const storyFile = zip.file('story.json');
+  if (!storyFile) { alert('story.json introuvable dans ce ZIP.'); return; }
+  const sj = JSON.parse(await storyFile.async('string'));
+
+  // ── Reset complet de l'état éditeur ──
+  STATE.graph.stageNodes  = [];
+  STATE.graph.actionNodes = [];
+  STATE.graph.arrows      = [];
+  STATE.graph.selectedId  = null;
+  STATE.graph.connectMode = null;
+  STATE.library    = [];
+  STATE._imgCache  = {};
+  hidePropsPanel();
+
+  // ── Chargement des assets dans la bibliothèque ──
+  // sha1key (nom sans extension) → libItem.id
+  const sha1ToLibId = {};
+  const assetFiles  = Object.keys(zip.files).filter(n => n.startsWith('assets/') && !zip.files[n].dir);
+
+  for (const name of assetFiles) {
+    const basename = name.replace('assets/', '');
+    const ext      = basename.split('.').pop().toLowerCase();
+    const sha1key  = basename.replace(/\.[^.]+$/, '');
+    const ab       = await zip.file(name).async('arraybuffer');
+    const item     = { id: uuid(), name: basename, type: ext, arrayBuffer: ab,
+                       dataURL: null, sha1: sha1key, id3: null, _exportBuf: ab };
+
+    if (ext === 'bmp') {
+      item.dataURL    = bmpToDataURL(ab);
+      item._exportBuf = ab;           // déjà BMP correct
+    } else if (ext === 'mp3') {
+      item.id3        = parseId3v2(ab);
+      item._exportBuf = item.id3?.hasId3 ? stripId3(ab, item.id3.audioOffset) : ab;
+    } else { continue; }
+
+    STATE.library.push(item);
+    sha1ToLibId[sha1key] = item.id;
+  }
+
+  // ── Reconstruction des stageNodes ──
+  sj.stageNodes.forEach(n => {
+    const imgSha1 = n.image ? n.image.replace(/\.[^.]+$/, '') : null;
+    const audSha1 = n.audio ? n.audio.replace(/\.[^.]+$/, '') : null;
+    STATE.graph.stageNodes.push({
+      id:              n.uuid,
+      type:            'stage',
+      x: 0, y: 0,
+      imageLibId:      imgSha1 ? (sha1ToLibId[imgSha1] || null) : null,
+      audioLibId:      audSha1 ? (sha1ToLibId[audSha1] || null) : null,
+      controlSettings: { wheel: !!n.controlSettings?.wheel, ok: !!n.controlSettings?.ok,
+                         home: !!n.controlSettings?.home,  pause: !!n.controlSettings?.pause,
+                         autoplay: !!n.controlSettings?.autoplay },
+      squareOne:       !!n.squareOne,
+      okTransition:    n.okTransition   ? { actionId: n.okTransition.actionNode,   optionIndex: n.okTransition.optionIndex   } : null,
+      homeTransition:  n.homeTransition ? { actionId: n.homeTransition.actionNode, optionIndex: n.homeTransition.optionIndex } : null,
+    });
+  });
+
+  // ── Reconstruction des actionNodes ──
+  sj.actionNodes.forEach(an => {
+    // Retrouver le stage parent et le type de transition
+    let fromStageId = null, transitionType = 'ok';
+    for (const stage of STATE.graph.stageNodes) {
+      if (stage.okTransition?.actionId === an.id)   { fromStageId = stage.id; transitionType = 'ok';   break; }
+      if (stage.homeTransition?.actionId === an.id) { fromStageId = stage.id; transitionType = 'home'; break; }
+    }
+    STATE.graph.actionNodes.push({
+      id: an.id, type: 'action',
+      x: 0, y: 0,
+      options: an.options.slice(),
+      fromStageId, transitionType,
+    });
+  });
+
+  // ── Reconstruction des flèches ──
+  STATE.graph.stageNodes.forEach(stage => {
+    for (const [trKey, type] of [['okTransition','ok'], ['homeTransition','home']]) {
+      const tr = stage[trKey];
+      if (!tr) continue;
+      const action = STATE.graph.actionNodes.find(a => a.id === tr.actionId);
+      if (!action) continue;
+      action.options.forEach((toId, idx) => {
+        // éviter les doublons (un actionNode peut être partagé — rare mais possible)
+        const exists = STATE.graph.arrows.some(a => a.fromStageId === stage.id && a.toStageId === toId && a.type === type);
+        if (!exists) STATE.graph.arrows.push({ fromStageId: stage.id, actionId: action.id, toStageId: toId, optionIndex: idx, type });
+      });
+    }
+  });
+
+  // ── Mise en page automatique ──
+  autoLayout();
+
+  STATE.currentFileName = file.name;
+  updateFileLabel();
+  renderLibrary();
+  validate();
+  scheduleRender();
+  updateEmptyState();
+}
+
+// ── Mise en page BFS à partir du nœud squareOne ──
+function autoLayout() {
+  const sg = STATE.graph;
+  if (sg.stageNodes.length === 0) return;
+
+  const start   = sg.stageNodes.find(n => n.squareOne) || sg.stageNodes[0];
+  const visited = new Set();
+  const levels  = [];
+  const queue   = [{ id: start.id, depth: 0 }];
+
+  while (queue.length) {
+    const { id, depth } = queue.shift();
+    if (visited.has(id)) continue;
+    visited.add(id);
+    if (!levels[depth]) levels[depth] = [];
+    levels[depth].push(id);
+    const stage = sg.stageNodes.find(n => n.id === id);
+    if (!stage) continue;
+    [stage.okTransition, stage.homeTransition].filter(Boolean).forEach(tr => {
+      const action = sg.actionNodes.find(a => a.id === tr.actionId);
+      if (action) action.options.forEach(cid => { if (!visited.has(cid)) queue.push({ id: cid, depth: depth + 1 }); });
+    });
+  }
+  // Nœuds non atteints → niveau supplémentaire
+  const orphans = sg.stageNodes.filter(n => !visited.has(n.id));
+  if (orphans.length) levels.push(orphans.map(n => n.id));
+
+  const hGap = NODE_W + 60;
+  const vGap = NODE_H + 110;
+
+  levels.forEach((level, depth) => {
+    const totalW = level.length * hGap;
+    const startX = -totalW / 2 + hGap / 2;
+    level.forEach((id, i) => {
+      const stage = sg.stageNodes.find(n => n.id === id);
+      if (stage) { stage.x = startX + i * hGap; stage.y = depth * vGap; }
+    });
+  });
+
+  // Positions des actionNodes : milieu vertical entre parent et premier enfant
+  sg.actionNodes.forEach(action => {
+    const from  = sg.stageNodes.find(n => n.id === action.fromStageId);
+    const child = action.options.length ? sg.stageNodes.find(n => n.id === action.options[0]) : null;
+    if (from && child) {
+      action.x = (from.x + NODE_W/2 + child.x + NODE_W/2) / 2;
+      action.y = from.y + NODE_H + 40;
+    } else if (from) {
+      action.x = from.x + NODE_W / 2;
+      action.y = from.y + NODE_H + 50;
+    }
+  });
+
+  // Centrer le viewport
+  const canvas = document.getElementById('graph-canvas');
+  const cw = canvas?.width  || 800;
+  const ch = canvas?.height || 600;
+  if (sg.stageNodes.length) {
+    const xs = sg.stageNodes.map(n => n.x);
+    const ys = sg.stageNodes.map(n => n.y);
+    const cx = (Math.min(...xs) + Math.max(...xs) + NODE_W) / 2;
+    const cy = (Math.min(...ys) + Math.max(...ys) + NODE_H) / 2;
+    STATE.graph.viewport.x = cw / 2 - cx;
+    STATE.graph.viewport.y = ch / 2 - cy;
+    STATE.graph.viewport.scale = 1.0;
+  }
+}
+
+function updateFileLabel() {
+  const el = document.getElementById('current-file-label');
+  el.textContent = STATE.currentFileName ? '— ' + STATE.currentFileName : '';
+}
+
+function updateEmptyState() {
+  const el = document.getElementById('empty-state');
+  if (el) el.classList.toggle('hidden', STATE.graph.stageNodes.length > 0);
+}
+
+// ════════════════════════════════════════════════════════
+// SECTION G — Bibliothèque médias
+// ════════════════════════════════════════════════════════
+async function importMediaFiles(files) {
+  for (const file of files) {
+    const name = file.name;
+    const ext  = name.split('.').pop().toLowerCase();
+    const ab   = await readFileAsArrayBuffer(file);
+    const item = { id: uuid(), name, type: ext, arrayBuffer: ab, dataURL: null, sha1: null, id3: null, _exportBuf: null };
+    if (ext === 'bmp') {
+      item.dataURL = bmpToDataURL(ab);
+    } else if (ext === 'png') {
+      item.dataURL = arrayBufferToDataURL(ab, 'image/png');
+    } else if (ext === 'mp3') {
+      item.id3 = parseId3v2(ab);
+    } else { continue; }
+    STATE.library.push(item);
+  }
+  renderLibrary();
+  validate();
+}
+
+function renderLibrary() {
+  const imgEl = document.getElementById('lib-images');
+  const sndEl = document.getElementById('lib-sounds');
+  imgEl.innerHTML = '';
+  sndEl.innerHTML = '';
+  STATE.library.forEach(item => {
+    const div = document.createElement('div');
+    div.className  = 'lib-item';
+    div.dataset.id = item.id;
+    if (item.type === 'mp3') {
+      const warn = item.id3?.hasApic
+        ? `<span title="Image intégrée (cover art) — retirée automatiquement à l'export" style="color:var(--warn);cursor:help">⚠</span>`
+        : '';
+      div.innerHTML = `<button class="lib-play-btn">▶</button><span class="lib-item-name" title="${item.name}">${item.name}</span>${warn}`;
+      div.querySelector('.lib-play-btn').addEventListener('click', e => { e.stopPropagation(); playLibAudio(item.id); });
+      sndEl.appendChild(div);
+    } else {
+      div.innerHTML = `<img src="${item.dataURL}" alt=""><span class="lib-item-name" title="${item.name}">${item.name}</span>`;
+      imgEl.appendChild(div);
+    }
+    div.addEventListener('click', () => {
+      document.querySelectorAll('.lib-item').forEach(el => el.classList.toggle('selected', el.dataset.id === item.id));
+    });
+  });
+}
+
+let _libAudioEl = null;
+function playLibAudio(id) {
+  const item = STATE.library.find(i => i.id === id);
+  if (!item) return;
+  if (_libAudioEl) { _libAudioEl.pause(); _libAudioEl = null; }
+  const blob = new Blob([item.arrayBuffer], { type: 'audio/mpeg' });
+  _libAudioEl = new Audio(URL.createObjectURL(blob));
+  _libAudioEl.play();
+}
+
+function getLibItem(id) { return STATE.library.find(i => i.id === id) || null; }
+
+// ════════════════════════════════════════════════════════
+// SECTION H — Rendu canvas graphe
+// ════════════════════════════════════════════════════════
+const NODE_W = 160, NODE_H = 100, ACTION_R = 22;
+let _dirty = true;
+let _mouseWorld = { x: 0, y: 0 };
+
+function scheduleRender() { _dirty = true; }
+
+function startRenderLoop() {
+  (function loop() {
+    const canvas = document.getElementById('graph-canvas');
+    if (_dirty && canvas) { _dirty = false; drawGraph(canvas); }
+    requestAnimationFrame(loop);
+  })();
+}
+
+function resizeCanvas() {
+  const canvas = document.getElementById('graph-canvas');
+  const wrap   = document.getElementById('graph-wrap');
+  if (!canvas || !wrap) return;
+  const r = wrap.getBoundingClientRect();
+  canvas.width = r.width; canvas.height = r.height;
+  scheduleRender();
+}
+
+function screenToWorld(sx, sy) {
+  const vp = STATE.graph.viewport;
+  return { x: (sx - vp.x) / vp.scale, y: (sy - vp.y) / vp.scale };
+}
+
+function drawGraph(canvas) {
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  drawGrid(ctx, canvas.width, canvas.height);
+  ctx.save();
+  const vp = STATE.graph.viewport;
+  ctx.translate(vp.x, vp.y); ctx.scale(vp.scale, vp.scale);
+  STATE.graph.arrows.forEach(a => drawArrow(ctx, a));
+  if (STATE.graph.connectMode) {
+    const cm    = STATE.graph.connectMode;
+    const color = cm.type === 'ok' ? '#3b82f6' : '#f97316';
+    let ox, oy;
+    if (cm.fromId) {
+      // Depuis un stageNode (bas du rectangle)
+      const from = STATE.graph.stageNodes.find(n => n.id === cm.fromId);
+      if (from) { ox = from.x + NODE_W/2; oy = from.y + NODE_H; }
+    } else if (cm.fromActionId) {
+      // Depuis un actionNode (bas du losange)
+      const action = STATE.graph.actionNodes.find(n => n.id === cm.fromActionId);
+      if (action) { ox = action.x; oy = action.y + ACTION_R; }
+    }
+    if (ox !== undefined) {
+      ctx.save();
+      ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+      ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(_mouseWorld.x, _mouseWorld.y); ctx.stroke();
+      ctx.setLineDash([]); ctx.restore();
+    }
+  }
+  STATE.graph.actionNodes.forEach(n => drawActionNode(ctx, n));
+  STATE.graph.stageNodes.forEach(n => drawStageNode(ctx, n));
+  ctx.restore();
+}
+
+function drawGrid(ctx, w, h) {
+  const vp = STATE.graph.viewport;
+  const gs = 40 * vp.scale;
+  ctx.strokeStyle = 'rgba(255,255,255,0.04)'; ctx.lineWidth = 1;
+  for (let x = vp.x % gs; x < w; x += gs) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,h); ctx.stroke(); }
+  for (let y = vp.y % gs; y < h; y += gs) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke(); }
+}
+
+function drawStageNode(ctx, node) {
+  const { x, y } = node;
+  const sel = STATE.graph.selectedId === node.id;
+  ctx.shadowColor = sel ? 'rgba(233,69,96,0.5)' : 'rgba(0,0,0,0.4)';
+  ctx.shadowBlur  = sel ? 12 : 6;
+  ctx.fillStyle   = sel ? '#1e3a5f' : '#1e2a3a';
+  ctx.strokeStyle = STATE.graph.connectMode?.fromId === node.id ? '#f97316' : sel ? '#e94560' : '#2a3a4a';
+  ctx.lineWidth   = sel ? 2.5 : 1.5;
+  roundRect(ctx, x, y, NODE_W, NODE_H, 8); ctx.fill(); ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  const imgH = 60;
+  const lib  = node.imageLibId ? getLibItem(node.imageLibId) : null;
+  if (lib?.dataURL) {
+    if (!STATE._imgCache[lib.id]) {
+      const img = new Image(); img.src = lib.dataURL;
+      img.onload = () => { STATE._imgCache[lib.id] = img; scheduleRender(); };
+    } else {
+      ctx.save();
+      ctx.beginPath(); roundRect(ctx, x, y, NODE_W, imgH, { tl:8, tr:8, bl:0, br:0 }); ctx.clip();
+      ctx.drawImage(STATE._imgCache[lib.id], x, y, NODE_W, imgH);
+      ctx.restore();
+    }
+  } else {
+    ctx.fillStyle = '#0d1a2a';
+    ctx.save(); ctx.beginPath(); roundRect(ctx, x, y, NODE_W, imgH, {tl:8,tr:8,bl:0,br:0}); ctx.clip();
+    ctx.fillRect(x, y, NODE_W, imgH);
+    ctx.fillStyle = '#2a3a4a'; ctx.font = '18px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('🖼', x + NODE_W/2, y + imgH/2); ctx.restore();
+  }
+
+  const bY = y + imgH;
+  const bH = NODE_H - imgH;
+  const icons = [];
+  const cs = node.controlSettings;
+  if (cs.wheel)    icons.push({ t:'W', c:'#a78bfa' });
+  if (cs.ok)       icons.push({ t:'OK', c:'#3b82f6' });
+  if (cs.home)     icons.push({ t:'H', c:'#f97316' });
+  if (cs.autoplay) icons.push({ t:'▶', c:'#22c55e' });
+  if (node.audioLibId) icons.push({ t:'♪', c:'#fbbf24' });
+  ctx.font = 'bold 9px sans-serif'; ctx.textBaseline = 'middle';
+  let ix = x + 4;
+  icons.forEach(ic => { ctx.fillStyle = ic.c; ctx.fillText(ic.t, ix, bY + bH/2); ix += ctx.measureText(ic.t).width + 5; });
+  if (node.squareOne) {
+    ctx.fillStyle = '#e94560'; ctx.font = 'bold 8px sans-serif';
+    ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+    ctx.fillText('START', x + NODE_W - 4, y + NODE_H - 3);
+  }
+  ctx.textAlign = 'left';
+}
+
+function drawActionNode(ctx, node) {
+  const { x, y } = node;
+  const isHome = node.transitionType === 'home';
+  const sel    = STATE.graph.selectedId === node.id;
+  ctx.shadowColor = 'rgba(0,0,0,0.4)'; ctx.shadowBlur = 4;
+  ctx.fillStyle   = isHome ? 'rgba(249,115,22,.15)' : 'rgba(59,130,246,.15)';
+  ctx.strokeStyle = isHome ? '#f97316' : '#3b82f6';
+  ctx.lineWidth   = sel ? 2.5 : 1.5;
+  ctx.beginPath();
+  ctx.moveTo(x, y - ACTION_R); ctx.lineTo(x + ACTION_R, y);
+  ctx.lineTo(x, y + ACTION_R); ctx.lineTo(x - ACTION_R, y);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = isHome ? '#f97316' : '#3b82f6';
+  ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(node.options.length + ' opt', x, y);
+}
+
+function drawArrow(ctx, arrow) {
+  const sg     = STATE.graph;
+  const from   = sg.stageNodes.find(n => n.id === arrow.fromStageId);
+  const action = sg.actionNodes.find(n => n.id === arrow.actionId);
+  const to     = sg.stageNodes.find(n => n.id === arrow.toStageId);
+  if (!from || !action || !to) return;
+  const color = arrow.type === 'ok' ? '#3b82f6' : '#f97316';
+  ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 1.5;
+  const fx = from.x + NODE_W/2, fy = from.y + NODE_H;
+  const ax = action.x, ay1 = action.y - ACTION_R;
+  ctx.beginPath(); ctx.moveTo(fx, fy); ctx.bezierCurveTo(fx, fy+20, ax, ay1-20, ax, ay1); ctx.stroke();
+  drawArrowHead(ctx, ax, ay1, ax, ay1-20, color);
+  const ay2 = action.y + ACTION_R, tx = to.x + NODE_W/2, ty = to.y;
+  ctx.beginPath(); ctx.moveTo(ax, ay2); ctx.bezierCurveTo(ax, ay2+20, tx, ty-20, tx, ty); ctx.stroke();
+  drawArrowHead(ctx, tx, ty, tx, ty-20, color);
+}
+
+function drawArrowHead(ctx, x, y, px, py, color) {
+  const angle = Math.atan2(y - py, x - px), sz = 7;
+  ctx.fillStyle = color; ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x - sz*Math.cos(angle-.4), y - sz*Math.sin(angle-.4));
+  ctx.lineTo(x - sz*Math.cos(angle+.4), y - sz*Math.sin(angle+.4));
+  ctx.closePath(); ctx.fill();
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  if (typeof r === 'number') r = { tl:r, tr:r, bl:r, br:r };
+  ctx.beginPath();
+  ctx.moveTo(x+r.tl, y);
+  ctx.lineTo(x+w-r.tr, y); ctx.arcTo(x+w, y, x+w, y+r.tr, r.tr);
+  ctx.lineTo(x+w, y+h-r.br); ctx.arcTo(x+w, y+h, x+w-r.br, y+h, r.br);
+  ctx.lineTo(x+r.bl, y+h); ctx.arcTo(x, y+h, x, y+h-r.bl, r.bl);
+  ctx.lineTo(x, y+r.tl); ctx.arcTo(x, y, x+r.tl, y, r.tl);
+  ctx.closePath();
+}
+
+// ════════════════════════════════════════════════════════
+// SECTION I — Interaction graphe
+// ════════════════════════════════════════════════════════
+let _drag = null;
+
+function hitTest(sx, sy) {
+  const w  = screenToWorld(sx, sy);
+  const sg = STATE.graph;
+  for (let i = sg.stageNodes.length-1; i >= 0; i--) {
+    const n = sg.stageNodes[i];
+    if (w.x >= n.x && w.x <= n.x+NODE_W && w.y >= n.y && w.y <= n.y+NODE_H)
+      return { type:'stage', id:n.id };
+  }
+  for (let i = sg.actionNodes.length-1; i >= 0; i--) {
+    const n  = sg.actionNodes[i];
+    const dx = Math.abs(w.x-n.x)/ACTION_R, dy = Math.abs(w.y-n.y)/ACTION_R;
+    if (dx+dy <= 1.1) return { type:'action', id:n.id };
+  }
+  return null;
+}
+
+function addOptionToAction(actionId, toStageId) {
+  const action = STATE.graph.actionNodes.find(a => a.id === actionId);
+  if (!action) return;
+  if (action.options.includes(toStageId)) {
+    alert('Ce nœud est déjà dans les options de ce losange.'); return;
+  }
+  action.options.push(toStageId);
+  STATE.graph.arrows.push({
+    fromStageId: action.fromStageId,
+    actionId:    action.id,
+    toStageId,
+    optionIndex: action.options.length - 1,
+    type:        action.transitionType,
+  });
+  STATE.graph.connectMode = null;
+  renderPropsPanel();   // rafraîchit la liste des options
+  validate();
+  scheduleRender();
+}
+
+function onCanvasMouseDown(e) {
+  const canvas = document.getElementById('graph-canvas');
+  const rect   = canvas.getBoundingClientRect();
+  const sx = e.clientX-rect.left, sy = e.clientY-rect.top;
+  const hit = hitTest(sx, sy);
+  const w   = screenToWorld(sx, sy);
+
+  if (STATE.graph.connectMode) {
+    const cm = STATE.graph.connectMode;
+    if (cm.fromActionId) {
+      // Mode "ajouter une option à un actionNode existant"
+      if (hit?.type === 'stage') {
+        addOptionToAction(cm.fromActionId, hit.id);
+      } else if (!hit) {
+        STATE.graph.connectMode = null; scheduleRender();
+      }
+    } else {
+      // Mode "créer une nouvelle connexion depuis un stageNode"
+      if (hit?.type === 'stage' && hit.id !== cm.fromId) {
+        createConnection(cm.fromId, hit.id, cm.type);
+        renderPropsPanel();
+      } else if (!hit) {
+        STATE.graph.connectMode = null; scheduleRender();
+      }
+    }
+    return;
+  }
+
+  if (hit) {
+    selectNode(hit.id);
+    const arr  = hit.type === 'stage' ? STATE.graph.stageNodes : STATE.graph.actionNodes;
+    const node = arr.find(n => n.id === hit.id);
+    if (node) _drag = { type:'node', id:hit.id, nodeType:hit.type,
+      startWX:node.x, startWY:node.y, startSX:sx, startSY:sy };
+  } else {
+    if (STATE.graph.selectedId) { STATE.graph.selectedId = null; hidePropsPanel(); scheduleRender(); }
+    _drag = { type:'pan', startVX:STATE.graph.viewport.x, startVY:STATE.graph.viewport.y, startSX:sx, startSY:sy };
+  }
+}
+
+function onCanvasMouseMove(e) {
+  const canvas = document.getElementById('graph-canvas');
+  const rect   = canvas.getBoundingClientRect();
+  const sx = e.clientX-rect.left, sy = e.clientY-rect.top;
+  _mouseWorld = screenToWorld(sx, sy);
+  if (STATE.graph.connectMode) { scheduleRender(); return; }
+  if (!_drag) return;
+  if (_drag.type === 'pan') {
+    STATE.graph.viewport.x = _drag.startVX + (sx - _drag.startSX);
+    STATE.graph.viewport.y = _drag.startVY + (sy - _drag.startSY);
+    scheduleRender();
+  } else {
+    const dx   = (sx - _drag.startSX) / STATE.graph.viewport.scale;
+    const dy   = (sy - _drag.startSY) / STATE.graph.viewport.scale;
+    const arr  = _drag.nodeType === 'stage' ? STATE.graph.stageNodes : STATE.graph.actionNodes;
+    const node = arr.find(n => n.id === _drag.id);
+    if (node) { node.x = _drag.startWX+dx; node.y = _drag.startWY+dy; scheduleRender(); }
+  }
+}
+
+function onCanvasMouseUp() { _drag = null; }
+
+function onCanvasWheel(e) {
+  e.preventDefault();
+  const canvas = document.getElementById('graph-canvas');
+  const rect   = canvas.getBoundingClientRect();
+  const sx = e.clientX-rect.left, sy = e.clientY-rect.top;
+  const vp = STATE.graph.viewport;
+  const factor   = e.deltaY < 0 ? 1.1 : 0.9;
+  const newScale = Math.min(4, Math.max(0.2, vp.scale*factor));
+  vp.x = sx - (sx-vp.x)*(newScale/vp.scale);
+  vp.y = sy - (sy-vp.y)*(newScale/vp.scale);
+  vp.scale = newScale;
+  scheduleRender();
+}
+
+function selectNode(id) { STATE.graph.selectedId = id; renderPropsPanel(); scheduleRender(); }
+
+function createConnection(fromStageId, toStageId, type) {
+  const sg = STATE.graph;
+  let action = sg.actionNodes.find(a => a.fromStageId === fromStageId && a.transitionType === type);
+  const from = sg.stageNodes.find(n => n.id === fromStageId);
+  const to   = sg.stageNodes.find(n => n.id === toStageId);
+  if (!from || !to) return;
+  if (!action) {
+    action = { id:uuid(), type:'action', fromStageId, transitionType:type, options:[],
+      x:(from.x+to.x)/2+NODE_W/2, y:Math.max(from.y,to.y)+NODE_H+40 };
+    sg.actionNodes.push(action);
+    const tr = { actionId:action.id, optionIndex:0 };
+    if (type === 'ok') from.okTransition = tr; else from.homeTransition = tr;
+  }
+  if (!action.options.includes(toStageId)) action.options.push(toStageId);
+  // Ne PAS écraser optionIndex sur un actionNode existant :
+  // STUdio exige optionIndex=0 pour que la roue parcourt toutes les options.
+  // On ne le touche que si la transition vient d'être créée (déjà initialisé à 0 ci-dessus).
+  if (!sg.arrows.some(a => a.fromStageId === fromStageId && a.toStageId === toStageId && a.type === type))
+    sg.arrows.push({ fromStageId, actionId:action.id, toStageId, optionIndex:action.options.indexOf(toStageId), type });
+  STATE.graph.connectMode = null;
+  validate(); scheduleRender();
+}
+
+function deleteSelectedNode() {
+  const id = STATE.graph.selectedId;
+  if (!id || !confirm('Supprimer ce nœud ?')) return;
+  const sg = STATE.graph;
+  sg.stageNodes  = sg.stageNodes.filter(n => n.id !== id);
+  sg.actionNodes = sg.actionNodes.filter(n => n.id !== id && n.fromStageId !== id);
+  sg.arrows      = sg.arrows.filter(a => a.fromStageId !== id && a.toStageId !== id && a.actionId !== id);
+  sg.stageNodes.forEach(n => {
+    if (n.okTransition   && !sg.actionNodes.find(a => a.id === n.okTransition.actionId))   n.okTransition   = null;
+    if (n.homeTransition && !sg.actionNodes.find(a => a.id === n.homeTransition.actionId)) n.homeTransition = null;
+  });
+  sg.selectedId = null;
+  hidePropsPanel(); validate(); scheduleRender(); updateEmptyState();
+}
+
+// ════════════════════════════════════════════════════════
+// SECTION J — Panneau propriétés
+// ════════════════════════════════════════════════════════
+function hidePropsPanel() { document.getElementById('props-panel').classList.add('hidden'); }
+
+function renderPropsPanel() {
+  const id     = STATE.graph.selectedId;
+  if (!id) { hidePropsPanel(); return; }
+  const stage  = STATE.graph.stageNodes.find(n => n.id === id);
+  const action = STATE.graph.actionNodes.find(n => n.id === id);
+  document.getElementById('props-panel').classList.remove('hidden');
+  if (stage)  renderStageProps(document.getElementById('props-body'), stage);
+  else if (action) renderActionProps(document.getElementById('props-body'), action);
+}
+
+function renderStageProps(body, node) {
+  document.getElementById('props-title-text').textContent = 'Nœud — ' + shortId(node.id);
+  const imgItem = node.imageLibId ? getLibItem(node.imageLibId) : null;
+  const audItem = node.audioLibId ? getLibItem(node.audioLibId) : null;
+  const cs      = node.controlSettings;
+  const actionsForNode = STATE.graph.actionNodes.filter(a => a.fromStageId === node.id);
+  const actionOpts = actionsForNode.map(a => `<option value="${a.id}">${shortId(a.id)} (${a.transitionType})</option>`).join('');
+
+  body.innerHTML = `
+    <div class="prop-section">
+      <div class="prop-label">Image</div>
+      ${imgItem ? `<img class="prop-preview" src="${imgItem.dataURL}">` : '<div style="background:#000;height:60px;margin-bottom:6px;border-radius:4px;display:flex;align-items:center;justify-content:center;color:#444;font-size:12px">Aucune image</div>'}
+      <button class="prop-btn" id="pick-image">Choisir depuis bibliothèque</button>
+    </div>
+    <div class="prop-section">
+      <div class="prop-label">Audio</div>
+      <div style="font-size:12px;color:var(--text2);margin-bottom:6px">${audItem ? audItem.name : 'Aucun audio'}</div>
+      ${audItem ? `<button class="prop-btn" id="play-audio-prop">▶ Écouter</button>` : ''}
+      <button class="prop-btn" id="pick-audio">Choisir depuis bibliothèque</button>
+    </div>
+    <div class="prop-section">
+      <div class="prop-label">Contrôles</div>
+      ${['wheel','ok','home','pause','autoplay'].map(k => `
+        <div class="prop-row"><input type="checkbox" id="cs-${k}" ${cs[k]?'checked':''}><label for="cs-${k}">${k}</label></div>
+      `).join('')}
+    </div>
+    <div class="prop-section">
+      <div class="prop-row"><input type="checkbox" id="cs-squareOne" ${node.squareOne?'checked':''}><label for="cs-squareOne">Nœud de départ (squareOne)</label></div>
+    </div>
+    <div class="prop-section">
+      <div class="prop-label">Transition OK (bleu)</div>
+      <select class="prop-select" id="ok-action-id"><option value="">— aucune —</option>${actionOpts}</select>
+      ${node.okTransition && node.controlSettings.wheel && (node.okTransition.optionIndex ?? 0) !== 0
+        ? `<div style="font-size:11px;color:var(--warn);margin:4px 0">⚠ optionIndex = ${node.okTransition.optionIndex} — la molette démarre sur cette option. Mettre à 0 pour démarrer au début.</div>`
+        : ''}
+      <input class="prop-input" type="number" id="ok-opt-idx" value="${node.okTransition?.optionIndex ?? 0}" min="-1" placeholder="optionIndex (0=début, -1=aléatoire)">
+    </div>
+    <div class="prop-section">
+      <div class="prop-label">Transition HOME (orange)</div>
+      <select class="prop-select" id="home-action-id"><option value="">— aucune —</option>${actionOpts}</select>
+      <input class="prop-input" type="number" id="home-opt-idx" value="${node.homeTransition?.optionIndex ?? 0}" min="-1" placeholder="optionIndex">
+    </div>
+    <div class="props-connect-row">
+      <button class="connect-ok-btn" id="btn-connect-ok">+ Lier OK</button>
+      <button class="connect-home-btn" id="btn-connect-home">+ Lier HOME</button>
+    </div>
+    <button id="btn-delete-node">Supprimer ce nœud</button>
+  `;
+
+  body.querySelector('#ok-action-id').value   = node.okTransition?.actionId   || '';
+  body.querySelector('#home-action-id').value = node.homeTransition?.actionId || '';
+
+  body.querySelector('#pick-image').addEventListener('click', () => openPicker('image', id => {
+    node.imageLibId = id; delete STATE._imgCache[id]; renderPropsPanel(); scheduleRender();
+  }));
+  body.querySelector('#pick-audio').addEventListener('click', () => openPicker('audio', id => {
+    node.audioLibId = id; renderPropsPanel();
+  }));
+  body.querySelector('#play-audio-prop')?.addEventListener('click', () => { if (node.audioLibId) playLibAudio(node.audioLibId); });
+
+  ['wheel','ok','home','pause','autoplay'].forEach(k =>
+    body.querySelector(`#cs-${k}`).addEventListener('change', e => { node.controlSettings[k] = e.target.checked; validate(); scheduleRender(); }));
+  body.querySelector('#cs-squareOne').addEventListener('change', e => {
+    if (e.target.checked) STATE.graph.stageNodes.forEach(n => n.squareOne = (n.id === node.id));
+    else node.squareOne = false;
+    validate(); scheduleRender();
+  });
+
+  body.querySelector('#ok-action-id').addEventListener('change', e => {
+    node.okTransition = e.target.value ? { actionId:e.target.value, optionIndex:parseInt(body.querySelector('#ok-opt-idx').value)||0 } : null;
+    validate();
+  });
+  body.querySelector('#ok-opt-idx').addEventListener('change', e => {
+    if (node.okTransition) node.okTransition.optionIndex = parseInt(e.target.value)||0;
+  });
+  body.querySelector('#home-action-id').addEventListener('change', e => {
+    node.homeTransition = e.target.value ? { actionId:e.target.value, optionIndex:parseInt(body.querySelector('#home-opt-idx').value)||0 } : null;
+    validate();
+  });
+  body.querySelector('#home-opt-idx').addEventListener('change', e => {
+    if (node.homeTransition) node.homeTransition.optionIndex = parseInt(e.target.value)||0;
+  });
+
+  body.querySelector('#btn-connect-ok').addEventListener('click', () => {
+    STATE.graph.connectMode = { fromId:node.id, type:'ok' }; scheduleRender();
+    alert('Cliquez sur le nœud cible pour créer la liaison OK.');
+  });
+  body.querySelector('#btn-connect-home').addEventListener('click', () => {
+    STATE.graph.connectMode = { fromId:node.id, type:'home' }; scheduleRender();
+    alert('Cliquez sur le nœud cible pour créer la liaison HOME.');
+  });
+  body.querySelector('#btn-delete-node').addEventListener('click', deleteSelectedNode);
+}
+
+function renderActionProps(body, node) {
+  document.getElementById('props-title-text').textContent = 'Action — ' + shortId(node.id);
+  const fromStage = STATE.graph.stageNodes.find(n => n.id === node.fromStageId);
+  const isRandom  = (() => {
+    if (!fromStage) return false;
+    const tr = node.transitionType === 'ok' ? fromStage.okTransition : fromStage.homeTransition;
+    return tr?.optionIndex === -1;
+  })();
+  body.innerHTML = `
+    <div class="prop-section">
+      <div class="prop-label">Type : ${node.transitionType}</div>
+      <div class="prop-label" style="margin-top:4px">Depuis : ${shortId(node.fromStageId)}</div>
+    </div>
+    <div class="prop-section">
+      <div class="prop-label">Options (glisser pour réordonner)</div>
+      <ul id="action-options-list">${node.options.map((oid,i) => {
+        const sn = STATE.graph.stageNodes.find(n => n.id === oid);
+        return `<li draggable="true" data-idx="${i}" data-id="${oid}"><span class="opt-idx">${i}</span><span class="opt-name">${sn ? shortId(sn.id) : '?'}</span><button class="opt-remove" data-id="${oid}">✕</button></li>`;
+      }).join('')}</ul>
+      <div class="opt-random"><input type="checkbox" id="opt-random-chk" ${isRandom?'checked':''}><label for="opt-random-chk">optionIndex = -1 (aléatoire)</label></div>
+      <button class="prop-btn" id="btn-add-link" style="margin-top:6px;border-color:${node.transitionType==='ok'?'var(--ok)':'var(--home)'};color:${node.transitionType==='ok'?'var(--ok)':'var(--home)'}">+ Ajouter un lien →</button>
+    </div>
+    <button id="btn-delete-node">Supprimer ce nœud</button>
+  `;
+
+  body.querySelectorAll('.opt-remove').forEach(btn => btn.addEventListener('click', () => {
+    const rmId = btn.dataset.id;
+    node.options = node.options.filter(o => o !== rmId);
+    STATE.graph.arrows = STATE.graph.arrows.filter(a => !(a.actionId === node.id && a.toStageId === rmId));
+    if (node.options.length === 0) {
+      STATE.graph.actionNodes = STATE.graph.actionNodes.filter(a => a.id !== node.id);
+      if (fromStage) {
+        if (node.transitionType === 'ok'   && fromStage.okTransition?.actionId   === node.id) fromStage.okTransition   = null;
+        if (node.transitionType === 'home' && fromStage.homeTransition?.actionId === node.id) fromStage.homeTransition = null;
+      }
+      STATE.graph.selectedId = null; hidePropsPanel();
+    } else renderPropsPanel();
+    validate(); scheduleRender();
+  }));
+
+  body.querySelector('#opt-random-chk').addEventListener('change', e => {
+    if (fromStage) {
+      const tr = node.transitionType === 'ok' ? fromStage.okTransition : fromStage.homeTransition;
+      if (tr) tr.optionIndex = e.target.checked ? -1 : 0;
+    }
+  });
+  body.querySelector('#btn-delete-node').addEventListener('click', deleteSelectedNode);
+
+  // Ajouter un lien : entre en mode connexion depuis ce actionNode
+  body.querySelector('#btn-add-link').addEventListener('click', () => {
+    STATE.graph.connectMode = { fromActionId: node.id, type: node.transitionType };
+    scheduleRender();
+    alert('Cliquez sur un nœud cible pour lui ajouter un lien.');
+  });
+
+  // Drag-reorder
+  let dragSrc = null;
+  body.querySelectorAll('#action-options-list li').forEach(li => {
+    li.addEventListener('dragstart', () => { dragSrc = li; li.style.opacity = '.4'; });
+    li.addEventListener('dragend',   () => { li.style.opacity = '1'; });
+    li.addEventListener('dragover',  e => { e.preventDefault(); li.style.background='#2a3a4a'; });
+    li.addEventListener('dragleave', () => { li.style.background=''; });
+    li.addEventListener('drop', e => {
+      e.preventDefault(); li.style.background='';
+      if (dragSrc === li) return;
+      const si = parseInt(dragSrc.dataset.idx), ti = parseInt(li.dataset.idx);
+      const [m] = node.options.splice(si,1); node.options.splice(ti,0,m);
+      STATE.graph.arrows.forEach(a => { if (a.actionId === node.id) a.optionIndex = node.options.indexOf(a.toStageId); });
+      renderPropsPanel(); scheduleRender();
+    });
+  });
+}
+
+let _pickerCallback = null;
+function openPicker(type, cb) {
+  _pickerCallback = cb;
+  document.getElementById('modal-picker-title').textContent = type === 'image' ? 'Choisir une image' : 'Choisir un audio';
+  const grid  = document.getElementById('picker-grid');
+  grid.innerHTML = '';
+  const items = STATE.library.filter(i => type === 'image' ? (i.type==='bmp'||i.type==='png') : i.type==='mp3');
+  items.forEach(item => {
+    const div = document.createElement('div');
+    div.className = 'picker-item' + (type === 'audio' ? ' audio-item' : '');
+    div.innerHTML = type === 'image'
+      ? `<img src="${item.dataURL}"><p title="${item.name}">${item.name}</p>`
+      : `<div class="audio-icon">🎵</div><p title="${item.name}">${item.name}</p>`;
+    div.addEventListener('click', () => {
+      if (_pickerCallback) { _pickerCallback(item.id); _pickerCallback = null; }
+      document.getElementById('modal-picker').classList.remove('open');
+    });
+    grid.appendChild(div);
+  });
+  document.getElementById('modal-picker').classList.add('open');
+}
+
+// ════════════════════════════════════════════════════════
+// SECTION K — Validation
+// ════════════════════════════════════════════════════════
+function validate() {
+  const sg = STATE.graph;
+  const w  = [];
+  if (!sg.stageNodes.some(n => n.squareOne)) w.push('Aucun nœud de départ (squareOne)');
+  const ni = sg.stageNodes.filter(n => !n.imageLibId).length;
+  if (ni) w.push(`${ni} nœud(s) sans image`);
+  const na = sg.stageNodes.filter(n => !n.audioLibId).length;
+  if (na) w.push(`${na} nœud(s) sans audio`);
+  const no = sg.stageNodes.filter(n => n.controlSettings.ok && !n.okTransition).length;
+  if (no) w.push(`${no} nœud(s) OK=true sans okTransition`);
+  STATE.validation = w;
+  const el = document.getElementById('validation-banner');
+  if (!el) return;
+  el.innerHTML = w.length ? w.map(m => `<span class="v-warn">⚠ ${m}</span>`).join('') : '<span class="v-ok">✓ Histoire valide — prête à exporter</span>';
+}
+
+// ════════════════════════════════════════════════════════
+// SECTION L — Templates de nœuds
+// ════════════════════════════════════════════════════════
+const TEMPLATES = [
+  { name:'Scène narrative',  desc:'Audio + image, avance seul',         cs:{ wheel:false,ok:false,home:false,pause:false,autoplay:true  } },
+  { name:'Choix (menu)',     desc:'Navigue avec roue et valide',         cs:{ wheel:true, ok:true, home:false,pause:false,autoplay:true  } },
+  { name:'Réponse correcte', desc:'Félicitations, retour menu',          cs:{ wheel:false,ok:true, home:false,pause:false,autoplay:true  } },
+  { name:'Retour accueil',   desc:'Fin de séquence, bouton HOME',        cs:{ wheel:false,ok:false,home:true, pause:false,autoplay:true  } },
+  { name:'Nœud libre',       desc:'Tout décoché, configurer manuellement',cs:{ wheel:false,ok:false,home:false,pause:false,autoplay:false } },
+];
+
+function buildTemplateGrid() {
+  const grid = document.getElementById('template-grid');
+  grid.innerHTML = '';
+  TEMPLATES.forEach(tpl => {
+    const div = document.createElement('div');
+    div.className = 'template-card';
+    const icns = Object.entries(tpl.cs).filter(([,v])=>v).map(([k])=>k).join(', ') || 'aucun';
+    div.innerHTML = `<h4>${tpl.name}</h4><p>${tpl.desc}</p><p style="margin-top:6px;color:var(--accent);font-size:10px">${icns}</p>`;
+    div.addEventListener('click', () => {
+      const canvas = document.getElementById('graph-canvas');
+      const vp = STATE.graph.viewport;
+      const cx = ((canvas.width||800)/2  - vp.x) / vp.scale;
+      const cy = ((canvas.height||600)/2 - vp.y) / vp.scale;
+      const off = STATE.graph.stageNodes.length * 20;
+      const node = { id:uuid(), type:'stage', x:cx-NODE_W/2+off, y:cy-NODE_H/2+off,
+        imageLibId:null, audioLibId:null, controlSettings:{...tpl.cs},
+        squareOne: STATE.graph.stageNodes.length === 0, okTransition:null, homeTransition:null };
+      STATE.graph.stageNodes.push(node);
+      STATE.graph.selectedId = node.id;
+      document.getElementById('modal-templates').classList.remove('open');
+      validate(); renderPropsPanel(); scheduleRender(); updateEmptyState();
+    });
+    grid.appendChild(div);
+  });
+}
+
+// ════════════════════════════════════════════════════════
+// SECTION M — Export ZIP STUdio v1
+// ════════════════════════════════════════════════════════
+async function exportZip() {
+  if (STATE.graph.stageNodes.length === 0) { alert('Aucun nœud à exporter.'); return; }
+
+  // Prépare les buffers et SHA1 pour chaque asset de la bibliothèque
+  for (const item of STATE.library) {
+    if (item._exportBuf && item.sha1) continue;
+    if (item.type === 'bmp' || item.type === 'png') {
+      item._exportBuf = await libItemToBmpBuffer(item);
+    } else if (item.type === 'mp3') {
+      item._exportBuf = item.id3?.hasId3 ? stripId3(item.arrayBuffer, item.id3.audioOffset) : item.arrayBuffer;
+    } else continue;
+    item.sha1 = sha1Hex(item._exportBuf);
+  }
+
+  // Construit story.json
+  const stageNodes = STATE.graph.stageNodes.map(n => {
+    const img = n.imageLibId ? getLibItem(n.imageLibId) : null;
+    const aud = n.audioLibId ? getLibItem(n.audioLibId) : null;
+    return {
+      uuid: n.id, type: 'stage',
+      image: img?.sha1 ? img.sha1 + '.bmp' : null,
+      audio: aud?.sha1 ? aud.sha1 + '.mp3' : null,
+      okTransition:   n.okTransition   ? { actionNode:n.okTransition.actionId,   optionIndex:n.okTransition.optionIndex   } : null,
+      homeTransition: n.homeTransition ? { actionNode:n.homeTransition.actionId, optionIndex:n.homeTransition.optionIndex } : null,
+      controlSettings: { ...n.controlSettings },
+      squareOne: !!n.squareOne,
+    };
+  });
+  const actionNodes = STATE.graph.actionNodes.map(n => ({ id:n.id, options:n.options }));
+
+  const defaultTitle = STATE.currentFileName
+    ? STATE.currentFileName.replace(/\.zip$/i, '')
+    : 'Mon histoire';
+  const title       = prompt('Titre de l\'histoire ?', defaultTitle) || defaultTitle;
+  const description = prompt('Description ?', '') || '';
+
+  const story = { format:'v1', title, version:1, description, nightModeAvailable:false, stageNodes, actionNodes };
+
+  const zip = new JSZip();
+  zip.file('story.json', JSON.stringify(story, null, 2));
+
+  // Thumbnail
+  const thumbItem = STATE.library.find(i => i.type === 'png');
+  if (thumbItem) {
+    zip.file('thumbnail.png', thumbItem.arrayBuffer);
+  } else {
+    const tc = document.createElement('canvas'); tc.width=320; tc.height=240;
+    const tx = tc.getContext('2d');
+    tx.fillStyle = '#1a1a2e'; tx.fillRect(0,0,320,240);
+    tx.fillStyle = '#e94560'; tx.font='bold 28px sans-serif';
+    tx.textAlign='center'; tx.textBaseline='middle';
+    tx.fillText(title.slice(0,20), 160, 120);
+    const b64   = tc.toDataURL('image/png').split(',')[1];
+    const bin   = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i=0; i<bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    zip.file('thumbnail.png', bytes.buffer);
+  }
+
+  // Assets utilisés
+  const folder     = zip.folder('assets');
+  const usedImgIds = STATE.graph.stageNodes.map(n => n.imageLibId).filter(Boolean);
+  const usedAudIds = STATE.graph.stageNodes.map(n => n.audioLibId).filter(Boolean);
+  const added      = new Set();
+  for (const item of STATE.library) {
+    if (!item.sha1 || !item._exportBuf) continue;
+    const isImage = item.type === 'bmp' || item.type === 'png';
+    const isAudio = item.type === 'mp3';
+    const used = isImage ? usedImgIds.includes(item.id) : isAudio ? usedAudIds.includes(item.id) : false;
+    if (!used) continue;
+    const fname = item.sha1 + (isImage ? '.bmp' : '.mp3');
+    if (!added.has(fname)) { folder.file(fname, item._exportBuf); added.add(fname); }
+  }
+
+  const blob     = await zip.generateAsync({ type:'blob', compression:'DEFLATE' });
+  const saveName = (title.replace(/[^a-z0-9]/gi,'_') || 'histoire') + '.zip';
+  downloadBlob(blob, saveName);
+  STATE.currentFileName = saveName;
+  updateFileLabel();
+}
+
+// ════════════════════════════════════════════════════════
+// SECTION N — Init
+// ════════════════════════════════════════════════════════
+function init() {
+  buildTemplateGrid();
+  startRenderLoop();
+  resizeCanvas();
+  new ResizeObserver(resizeCanvas).observe(document.getElementById('graph-wrap'));
+  validate();
+  updateEmptyState();
+
+  // ── Ouvrir ZIP ──
+  const fileInputZip = document.getElementById('file-input-zip');
+  document.getElementById('btn-open-zip-editor').addEventListener('click', () => fileInputZip.click());
+  fileInputZip.addEventListener('change', async e => {
+    if (e.target.files[0]) await loadZipIntoEditor(e.target.files[0]);
+    e.target.value = '';
+  });
+
+  // ── Drag & drop ZIP sur le canvas ──
+  const wrap = document.getElementById('graph-wrap');
+  const overlay = document.getElementById('drop-overlay');
+  let dragCount = 0;
+  wrap.addEventListener('dragenter', e => {
+    if ([...e.dataTransfer.items].some(i => i.kind === 'file')) { dragCount++; overlay.classList.add('visible'); }
+  });
+  wrap.addEventListener('dragleave', () => { if (--dragCount <= 0) { dragCount=0; overlay.classList.remove('visible'); } });
+  wrap.addEventListener('dragover', e => e.preventDefault());
+  wrap.addEventListener('drop', async e => {
+    e.preventDefault(); dragCount=0; overlay.classList.remove('visible');
+    const file = e.dataTransfer.files[0];
+    if (file?.name.endsWith('.zip')) await loadZipIntoEditor(file);
+  });
+
+  // ── Importer médias ──
+  document.getElementById('btn-import-media').addEventListener('click', () =>
+    document.getElementById('file-input-media').click());
+  document.getElementById('file-input-media').addEventListener('change', async e => {
+    await importMediaFiles(Array.from(e.target.files)); e.target.value = '';
+  });
+
+  // ── Ajouter nœud / Export ZIP ──
+  document.getElementById('btn-add-node').addEventListener('click', () =>
+    document.getElementById('modal-templates').classList.add('open'));
+  document.getElementById('modal-templates-close').addEventListener('click', () =>
+    document.getElementById('modal-templates').classList.remove('open'));
+  document.getElementById('btn-export-zip').addEventListener('click', exportZip);
+
+  // ── Panneau propriétés ──
+  document.getElementById('props-close').addEventListener('click', () => {
+    STATE.graph.selectedId = null; hidePropsPanel(); scheduleRender();
+  });
+
+  // ── Picker ──
+  document.getElementById('modal-picker-close').addEventListener('click', () => {
+    document.getElementById('modal-picker').classList.remove('open'); _pickerCallback = null;
+  });
+
+  // ── Canvas ──
+  const canvas = document.getElementById('graph-canvas');
+  canvas.addEventListener('mousedown',  onCanvasMouseDown);
+  canvas.addEventListener('mousemove',  onCanvasMouseMove);
+  canvas.addEventListener('mouseup',    onCanvasMouseUp);
+  canvas.addEventListener('mouseleave', onCanvasMouseUp);
+  canvas.addEventListener('wheel',      onCanvasWheel, { passive:false });
+
+  // ── Fermer modals sur overlay ──
+  document.querySelectorAll('.modal-overlay').forEach(m =>
+    m.addEventListener('click', e => { if (e.target===m) { m.classList.remove('open'); _pickerCallback=null; } }));
+
+  // ── Échap = annuler connexion ──
+  document.addEventListener('keydown', e => {
+    if (e.code === 'Escape' && STATE.graph.connectMode) { STATE.graph.connectMode=null; scheduleRender(); }
+  });
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>

@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Lunii Studio — Guide</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --ok: #3b82f6; --home: #f97316; --accent: #e94560;
+  --good: #22c55e; --warn: #f59e0b;
+  --bg: #f8f9fc; --card: #fff; --border: #e2e8f0;
+  --text: #1e293b; --text2: #64748b;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-size: 14px; color: var(--text);
+}
+body { background: var(--bg); padding: 32px 16px; }
+.page { max-width: 860px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+h1 { grid-column: 1/-1; font-size: 22px; font-weight: 800; margin-bottom: 4px; }
+h1 span { color: var(--accent); }
+.subtitle { grid-column: 1/-1; color: var(--text2); font-size: 13px; margin-bottom: 4px; }
+
+/* Cards */
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; }
+.card.full { grid-column: 1/-1; }
+.card h2 { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+.card h2 .ico { font-size: 16px; }
+
+/* Steps */
+ol { padding-left: 18px; }
+ol li, ul li { margin-bottom: 5px; line-height: 1.5; }
+ul { padding-left: 16px; list-style: disc; }
+
+/* Tags */
+.tag { display: inline-block; padding: 1px 7px; border-radius: 4px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.ok   { background: #eff6ff; color: var(--ok);   border: 1px solid #bfdbfe; }
+.home { background: #fff7ed; color: var(--home); border: 1px solid #fed7aa; }
+.good { background: #f0fdf4; color: var(--good); border: 1px solid #bbf7d0; }
+.warn { background: #fffbeb; color: var(--warn); border: 1px solid #fde68a; }
+.red  { background: #fef2f2; color: #dc2626;     border: 1px solid #fecaca; }
+
+/* Controls grid */
+.ctrl-grid { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-items: start; }
+.ctrl-key { font-weight: 700; font-size: 13px; }
+
+/* Tip */
+.tip { background: #fffbeb; border-left: 3px solid var(--warn); padding: 8px 12px; border-radius: 0 6px 6px 0; font-size: 12px; margin-top: 8px; line-height: 1.5; }
+.tip strong { color: #92400e; }
+
+/* Node diagram */
+.node-diagram { display: flex; align-items: flex-start; gap: 14px; flex-wrap: wrap; margin-top: 6px; }
+.node-box { border: 2px solid var(--border); border-radius: 8px; overflow: hidden; width: 120px; flex-shrink: 0; font-size: 11px; }
+.node-box .img-area { background: #e2e8f0; height: 50px; display: flex; align-items: center; justify-content: center; font-size: 22px; }
+.node-box .info-area { padding: 4px 6px; }
+.node-box.start { border-color: var(--accent); }
+.node-box.start .info-area { background: #fef2f5; }
+.diamond { width: 36px; height: 36px; background: #eff6ff; border: 2px solid var(--ok); transform: rotate(45deg); margin: 20px 0 0 10px; flex-shrink: 0; }
+.diamond.home-d { background: #fff7ed; border-color: var(--home); }
+.arrow { color: var(--text2); font-size: 18px; align-self: center; margin-top: 8px; }
+
+/* Table */
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+th { background: var(--bg); text-align: left; padding: 5px 8px; font-size: 11px; text-transform: uppercase; letter-spacing: .4px; color: var(--text2); border-bottom: 2px solid var(--border); }
+td { padding: 5px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+tr:last-child td { border-bottom: none; }
+
+@media print {
+  body { background: #fff; padding: 12px; }
+  .page { gap: 12px; }
+  .card { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <h1>🎙 <span>Lunii Studio</span> — Guide utilisateur</h1>
+  <p class="subtitle">Éditeur de contes pour boîtier Lunii — format ZIP STUdio v1</p>
+
+  <!-- ── 1. Démarrage ── -->
+  <div class="card">
+    <h2><span class="ico">📂</span> Démarrage</h2>
+    <ol>
+      <li><strong>Ouvrir un ZIP existant</strong> — cliquer sur <em>📂 Ouvrir ZIP</em> ou glisser-déposer un fichier <code>.zip</code> sur le canvas. Le graphe se reconstruit automatiquement.</li>
+      <li><strong>Créer de zéro</strong> — cliquer <em>+ Nœud</em> et choisir un template.</li>
+      <li><strong>Importer des médias</strong> — bouton <em>+ Importer fichiers</em> dans la bibliothèque (gauche). Formats acceptés : <code>.bmp</code> <code>.png</code> <code>.mp3</code>.</li>
+      <li><strong>Sauvegarder</strong> — bouton <em>💾 Sauvegarder ZIP</em>. Le ZIP généré est compatible avec LuniiQt / STUdio.</li>
+    </ol>
+  </div>
+
+  <!-- ── 2. Bibliothèque ── -->
+  <div class="card">
+    <h2><span class="ico">🖼</span> Bibliothèque de médias</h2>
+    <ul>
+      <li><strong>Images</strong> : BMP (format natif Lunii, RGB565) ou PNG (converti automatiquement à l'export).</li>
+      <li><strong>Sons</strong> : MP3. Le bouton <em>▶</em> permet d'écouter avant d'assigner.</li>
+      <li>Un icône <span class="tag warn">⚠</span> signale un MP3 avec <em>cover art</em> intégré — l'image sera retirée automatiquement à l'export (incompatible Lunii).</li>
+      <li>Cliquer sur un item pour le sélectionner, puis l'assigner via le panneau propriétés.</li>
+    </ul>
+  </div>
+
+  <!-- ── 3. Graphe ── -->
+  <div class="card full">
+    <h2><span class="ico">🗺</span> Graphe de navigation</h2>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+      <div>
+        <strong>Navigation dans le canvas</strong>
+        <div class="ctrl-grid" style="margin-top:8px">
+          <span class="ctrl-key">Molette</span><span>Zoom avant / arrière</span>
+          <span class="ctrl-key">Drag fond</span><span>Déplacer la vue (pan)</span>
+          <span class="ctrl-key">Drag nœud</span><span>Repositionner un nœud</span>
+          <span class="ctrl-key">Clic nœud</span><span>Sélectionner → panneau propriétés</span>
+          <span class="ctrl-key">Échap</span><span>Annuler une connexion en cours</span>
+        </div>
+      </div>
+      <div>
+        <strong>Créer des connexions</strong>
+        <ol style="margin-top:8px">
+          <li>Sélectionner un nœud de départ.</li>
+          <li>Dans le panneau droite, cliquer <span class="tag ok">+ Lier OK</span> ou <span class="tag home">+ Lier HOME</span>.</li>
+          <li>Cliquer le nœud cible sur le canvas → le losange intermédiaire est créé.</li>
+          <li>Pour <strong>ajouter des options</strong> (molette) : cliquer le losange → <em>+ Ajouter un lien →</em> → cliquer un autre nœud cible.</li>
+        </ol>
+      </div>
+    </div>
+
+    <!-- Schéma -->
+    <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border)">
+      <strong style="font-size:12px">Anatomie d'un graphe typique</strong>
+      <div class="node-diagram" style="margin-top:10px;align-items:center">
+        <div>
+          <div class="node-box start">
+            <div class="img-area">🎵</div>
+            <div class="info-area"><span class="tag ok">W</span> <span class="tag ok">OK</span> <span class="tag good">START</span></div>
+          </div>
+          <div style="font-size:10px;color:var(--text2);text-align:center;margin-top:4px">Nœud menu</div>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:2px">
+          <span style="font-size:10px;color:var(--ok)">okTransition</span>
+          <span class="arrow">→</span>
+        </div>
+        <div>
+          <div style="text-align:center;font-size:11px;color:var(--ok);margin-bottom:4px">losange bleu</div>
+          <div class="diamond"></div>
+          <div style="text-align:center;font-size:10px;color:var(--text2);margin-top:6px">4 opt</div>
+        </div>
+        <span class="arrow">→</span>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <div class="node-box"><div class="img-area">☀️</div><div class="info-area"><span class="tag home">H</span></div></div>
+          <div class="node-box"><div class="img-area">⛅</div><div class="info-area"><span class="tag home">H</span></div></div>
+          <div style="font-size:10px;color:var(--text2)">… 4 choix</div>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:2px">
+          <span style="font-size:10px;color:var(--home)">homeTransition</span>
+          <span class="arrow">→</span>
+        </div>
+        <div>
+          <div class="diamond home-d"></div>
+          <div style="text-align:center;font-size:10px;color:var(--text2);margin-top:6px">retour</div>
+        </div>
+        <span class="arrow">→</span>
+        <div style="font-size:12px;color:var(--text2)">nœud<br>menu</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 4. Templates ── -->
+  <div class="card">
+    <h2><span class="ico">⚡</span> Templates de nœuds</h2>
+    <table>
+      <tr><th>Template</th><th>Contrôles actifs</th><th>Usage</th></tr>
+      <tr><td><strong>Scène narrative</strong></td><td><span class="tag good">autoplay</span></td><td>Lit un audio/image et attend</td></tr>
+      <tr><td><strong>Choix (menu)</strong></td><td><span class="tag ok">W</span> <span class="tag ok">OK</span> <span class="tag good">autoplay</span></td><td>Sélection avec la roue</td></tr>
+      <tr><td><strong>Réponse correcte</strong></td><td><span class="tag ok">OK</span> <span class="tag good">autoplay</span></td><td>Validation, avance</td></tr>
+      <tr><td><strong>Retour accueil</strong></td><td><span class="tag home">H</span> <span class="tag good">autoplay</span></td><td>Fin de séquence</td></tr>
+      <tr><td><strong>Nœud libre</strong></td><td><em>aucun</em></td><td>Configuration manuelle</td></tr>
+    </table>
+  </div>
+
+  <!-- ── 5. Contrôles ── -->
+  <div class="card">
+    <h2><span class="ico">🎮</span> Contrôles du boîtier Lunii</h2>
+    <div class="ctrl-grid">
+      <span class="ctrl-key"><span class="tag ok">W</span> wheel</span><span>Roue ◀▶ — défiler les options de l'actionNode lié à <em>okTransition</em></span>
+      <span class="ctrl-key"><span class="tag ok">OK</span></span><span>Valider la sélection et passer au nœud suivant</span>
+      <span class="ctrl-key"><span class="tag home">H</span> home</span><span>Activer le bouton HOME → suit <em>homeTransition</em></span>
+      <span class="ctrl-key"><span class="tag good">▶</span> autoplay</span><span>L'audio du nœud se déclenche dès l'arrivée</span>
+      <span class="ctrl-key">pause</span><span>Mettre l'audio en pause</span>
+    </div>
+    <div class="tip"><strong>Règle molette :</strong> pour que la roue permette de choisir entre N options, le nœud doit avoir <span class="tag ok">W</span> + <span class="tag ok">OK</span> actifs, une <em>okTransition</em> pointant vers un losange avec N options, et <code>optionIndex = 0</code>. Si la molette ne répond pas, vérifier ce champ dans le panneau propriétés.</div>
+  </div>
+
+  <!-- ── 6. Validation ── -->
+  <div class="card">
+    <h2><span class="ico">✅</span> Bandeau de validation</h2>
+    <ul>
+      <li><span class="tag warn">⚠ Aucun squareOne</span> — cocher <em>Nœud de départ</em> sur le premier nœud.</li>
+      <li><span class="tag warn">⚠ N nœuds sans image</span> — assigner une image depuis la bibliothèque.</li>
+      <li><span class="tag warn">⚠ N nœuds sans audio</span> — assigner un MP3 depuis la bibliothèque.</li>
+      <li><span class="tag warn">⚠ OK=true sans transition</span> — relier le nœud à un successeur via <em>Lier OK</em>.</li>
+      <li><span class="tag good">✓ Histoire valide</span> — le ZIP peut être exporté.</li>
+    </ul>
+  </div>
+
+  <!-- ── 7. Export ── -->
+  <div class="card">
+    <h2><span class="ico">💾</span> Export ZIP</h2>
+    <ul>
+      <li>Chaque image est convertie en <strong>BMP 16-bit RGB565</strong> (format natif Lunii).</li>
+      <li>Le SHA1 du contenu devient le nom du fichier dans <code>assets/</code> (<code>abc123.bmp</code>).</li>
+      <li>Les MP3 avec <em>cover art</em> (ID3v2 APIC) sont nettoyés automatiquement.</li>
+      <li>Si aucun PNG n'est importé, une miniature générique est générée.</li>
+      <li>Le ZIP produit est compatible <strong>LuniiQt</strong> et <strong>STUdio v1</strong>.</li>
+    </ul>
+    <div class="tip"><strong>PNG vs BMP :</strong> importer des PNG est parfaitement valide — la conversion en BMP RGB565 se fait à l'export. Les BMP natifs Lunii (320×240) sont réutilisés tels quels.</div>
+  </div>
+
+  <!-- ── 8. Astuces ── -->
+  <div class="card full">
+    <h2><span class="ico">💡</span> Astuces & points de vigilance</h2>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
+      <div>
+        <strong>Losange = actionNode</strong><br>
+        <span style="color:var(--text2)">Bleu = okTransition, orange = homeTransition. Un nœud ne peut avoir qu'<em>une seule</em> transition de chaque type, mais le losange peut contenir autant d'options que nécessaire.</span>
+      </div>
+      <div>
+        <strong>optionIndex sur la roue</strong><br>
+        <span style="color:var(--text2)">Doit toujours être <code>0</code> pour un nœud <span class="tag ok">W</span>. Un avertissement s'affiche dans le panneau si ce n'est pas le cas — corriger le champ <em>optionIndex</em>.</span>
+      </div>
+      <div>
+        <strong>Taille des images</strong><br>
+        <span style="color:var(--text2)">Le boîtier Lunii affiche en <strong>320 × 240 px</strong>. Des images plus grandes fonctionnent mais sont redimensionnées. Idéalement, préparer les visuels à cette résolution.</span>
+      </div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>
